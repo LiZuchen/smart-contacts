@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能人脉 - AI 语音名片管理</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        header {
+            text-align: center;
+            color: white;
+            padding: 40px 20px;
+        }
+        header h1 {
+            font-size: 42px;
+            margin-bottom: 10px;
+        }
+        header p {
+            font-size: 18px;
+            opacity: 0.9;
+        }
+        
+        /* Main Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-top: 30px;
+        }
+        
+        /* Cards */
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .card-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        /* Voice Input */
+        .voice-section {
+            text-align: center;
+            padding: 40px 20px;
+        }
+        .mic-button {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 48px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+            margin: 20px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .mic-button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 15px 40px rgba(102, 126, 234, 0.6);
+        }
+        .mic-button.recording {
+            animation: pulse 1.5s infinite;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        .status-text {
+            color: #666;
+            font-size: 16px;
+            margin-top: 15px;
+        }
+        .transcript {
+            background: #f8f9ff;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            min-height: 100px;
+            text-align: left;
+            font-size: 15px;
+            line-height: 1.6;
+            color: #333;
+        }
+        .extracted-info {
+            margin-top: 20px;
+            text-align: left;
+        }
+        .info-tag {
+            display: inline-block;
+            background: #e8ecff;
+            color: #667eea;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            margin: 5px;
+            font-weight: 600;
+        }
+        .save-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: transform 0.2s;
+        }
+        .save-btn:hover {
+            transform: translateY(-2px);
+        }
+        .save-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        /* Contact List */
+        .contact-list {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        .contact-item {
+            background: #f8f9ff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-left: 4px solid #667eea;
+        }
+        .contact-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .contact-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .contact-name {
+            font-size: 20px;
+            font-weight: 700;
+            color: #333;
+        }
+        .contact-date {
+            color: #999;
+            font-size: 13px;
+        }
+        .contact-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .tag {
+            background: #667eea;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .tag.company { background: #27ae60; }
+        .tag.position { background: #e67e22; }
+        .tag.industry { background: #9b59b6; }
+        .contact-info {
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+        }
+        .contact-notes {
+            background: #fff9e6;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 10px;
+            font-size: 13px;
+            color: #856404;
+        }
+        
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 32px;
+            font-weight: bold;
+        }
+        .stat-label {
+            font-size: 14px;
+            opacity: 0.9;
+            margin-top: 5px;
+        }
+        
+        /* Search */
+        .search-box {
+            margin-bottom: 20px;
+        }
+        .search-box input {
+            width: 100%;
+            padding: 12px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+        }
+        
+        /* Relationship Graph Placeholder */
+        .relationship-hint {
+            background: #e8f4fd;
+            border-left: 4px solid #3498db;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 14px;
+            color: #2980b9;
+        }
+        
+        /* Responsive */
+        @media (max-width: 968px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🤝 智能人脉</h1>
+            <p>AI 语音输入 · 自动标签 · 关系管理</p>
+        </header>
+        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-number" id="totalContacts">0</div>
+                <div class="stat-label">总联系人</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="totalTags">0</div>
+                <div class="stat-label">标签数量</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="thisWeek">0</div>
+                <div class="stat-label">本周新增</div>
+            </div>
+        </div>
+        
+        <div class="main-grid">
+            <!-- Voice Input Section -->
+            <div class="card">
+                <div class="card-title">🎤 语音输入</div>
+                <div class="voice-section">
+                    <button class="mic-button" id="micBtn" onclick="toggleRecording()">
+                        🎙️
+                    </button>
+                    <div class="status-text" id="statusText">点击按钮开始说话</div>
+                    <div class="transcript" id="transcript">
+                        语音识别内容将显示在这里...
+                    </div>
+                    <div class="extracted-info" id="extractedInfo"></div>
+                    <button class="save-btn" id="saveBtn" onclick="saveContact()" disabled>
+                        💾 保存联系人
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Contact List Section -->
+            <div class="card">
+                <div class="card-title">👥 联系人列表</div>
+                <div class="search-box">
+                    <input type="text" id="searchInput" placeholder="🔍 搜索姓名、公司、标签..." oninput="searchContacts()">
+                </div>
+                <div class="contact-list" id="contactList">
+                    <div style="text-align: center; color: #999; padding: 40px;">
+                        暂无联系人<br>点击上方按钮添加
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="relationship-hint" style="margin-top: 25px;">
+            💡 <strong>使用提示：</strong>对着麦克风说类似这样的话：
+            <br>"今天认识了张三，他是腾讯的产品经理，做 AI 相关的，我们聊了大模型应用，他对我做的免费工具很感兴趣"
+        </div>
+    </div>
+
+    <script>
+        let contacts = JSON.parse(localStorage.getItem('contacts') || '[]');
+        let isRecording = false;
+        let recognition = null;
+        let currentTranscript = '';
+        let extractedData = null;
+
+        // Initialize Speech Recognition
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.lang = 'zh-CN';
+            recognition.continuous = true;
+            recognition.interimResults = true;
+
+            recognition.onresult = (event) => {
+                let transcript = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    transcript += event.results[i][0].transcript;
+                }
+                currentTranscript = transcript;
+                document.getElementById('transcript').textContent = transcript || '语音识别内容将显示在这里...';
+                
+                // Auto-extract info
+                if (transcript.length > 10) {
+                    extractInfo(transcript);
+                }
+            };
+
+            recognition.onend = () => {
+                if (isRecording) {
+                    recognition.start();
+                }
+            };
+        } else {
+            document.getElementById('statusText').textContent = '您的浏览器不支持语音识别，请使用 Chrome 浏览器';
+            document.getElementById('micBtn').disabled = true;
+        }
+
+        function toggleRecording() {
+            if (!recognition) return;
+            
+            isRecording = !isRecording;
+            const btn = document.getElementById('micBtn');
+            const status = document.getElementById('statusText');
+            
+            if (isRecording) {
+                recognition.start();
+                btn.classList.add('recording');
+                status.textContent = '正在录音...请说出联系人信息';
+                currentTranscript = '';
+            } else {
+                recognition.stop();
+                btn.classList.remove('recording');
+                status.textContent = '点击按钮开始说话';
+            }
+        }
+
+        function extractInfo(text) {
+            // Simple keyword extraction (in production, use AI API)
+            const patterns = {
+                name: /([A-Za-z]+|[一 - 龯]{2,4}) 是 | 叫 ([A-Za-z]+|[一 - 龯]{2,4})/,
+                company: /在 (腾讯 | 阿里 | 字节 | 百度 | 华为 | 美团 | 小米|[\u4e00-\u9fa5]+公司|[\u4e00-\u9fa5]+厂)/,
+                position: /(产品经理 | 工程师 | 设计师 | 总监 | 经理 |CEO|CTO| 创始人)/,
+                industry: /(AI| 人工智能 | 互联网 | 金融 | 教育 | 医疗 | 电商 | 游戏 | 社交)/,
+                topic: /(聊了 | 谈到 | 讨论| 说)([^\u3002]+)/
+            };
+
+            const extracted = {
+                name: '',
+                company: '',
+                position: '',
+                industry: '',
+                notes: ''
+            };
+
+            // Extract name
+            const nameMatch = text.match(patterns.name);
+            if (nameMatch) {
+                extracted.name = nameMatch[1] || nameMatch[2] || '';
+            }
+
+            // Extract company
+            const companyMatch = text.match(patterns.company);
+            if (companyMatch) {
+                extracted.company = companyMatch[0].replace(/在 | 公司 | 厂/g, '');
+            }
+
+            // Extract position
+            const positionMatch = text.match(patterns.position);
+            if (positionMatch) {
+                extracted.position = positionMatch[0];
+            }
+
+            // Extract industry
+            const industryMatch = text.match(patterns.industry);
+            if (industryMatch) {
+                extracted.industry = industryMatch[0];
+            }
+
+            // Extract notes
+            const topicMatch = text.match(patterns.topic);
+            if (topicMatch) {
+                extracted.notes = topicMatch[0].replace(/聊了 | 谈到 | 讨论 | 说/g, '').trim();
+            }
+
+            extractedData = extracted;
+            
+            // Display extracted info
+            const tags = [];
+            if (extracted.name) tags.push(`<span class="info-tag">👤 ${extracted.name}</span>`);
+            if (extracted.company) tags.push(`<span class="info-tag">🏢 ${extracted.company}</span>`);
+            if (extracted.position) tags.push(`<span class="info-tag">💼 ${extracted.position}</span>`);
+            if (extracted.industry) tags.push(`<span class="info-tag">🏭 ${extracted.industry}</span>`);
+            
+            document.getElementById('extractedInfo').innerHTML = tags.join('');
+            
+            // Enable save button if we have at least a name
+            document.getElementById('saveBtn').disabled = !extracted.name;
+        }
+
+        function saveContact() {
+            if (!extractedData || !extractedData.name) return;
+
+            const contact = {
+                id: Date.now(),
+                name: extractedData.name,
+                company: extractedData.company || '',
+                position: extractedData.position || '',
+                industry: extractedData.industry || '',
+                notes: extractedData.notes || '',
+                transcript: currentTranscript,
+                date: new Date().toISOString(),
+                tags: generateTags(extractedData)
+            };
+
+            contacts.unshift(contact);
+            localStorage.setItem('contacts', JSON.stringify(contacts));
+            
+            // Reset
+            currentTranscript = '';
+            extractedData = null;
+            document.getElementById('transcript').textContent = '语音识别内容将显示在这里...';
+            document.getElementById('extractedInfo').innerHTML = '';
+            document.getElementById('saveBtn').disabled = true;
+            
+            // Update UI
+            renderContacts();
+            updateStats();
+            
+            alert('✅ 联系人已保存！');
+        }
+
+        function generateTags(data) {
+            const tags = [];
+            if (data.company) tags.push({ text: data.company, type: 'company' });
+            if (data.position) tags.push({ text: data.position, type: 'position' });
+            if (data.industry) tags.push({ text: data.industry, type: 'industry' });
+            return tags;
+        }
+
+        function renderContacts(filter = '') {
+            const list = document.getElementById('contactList');
+            const filtered = contacts.filter(c => 
+                c.name.includes(filter) ||
+                c.company.includes(filter) ||
+                c.tags.some(t => t.text.includes(filter))
+            );
+
+            if (filtered.length === 0) {
+                list.innerHTML = '<div style="text-align: center; color: #999; padding: 40px;">暂无联系人</div>';
+                return;
+            }
+
+            list.innerHTML = filtered.map(contact => {
+                const date = new Date(contact.date).toLocaleDateString('zh-CN');
+                return `
+                    <div class="contact-item">
+                        <div class="contact-header">
+                            <div class="contact-name">${contact.name}</div>
+                            <div class="contact-date">${date}</div>
+                        </div>
+                        <div class="contact-tags">
+                            ${contact.tags.map(t => `<span class="tag ${t.type}">${t.text}</span>`).join('')}
+                        </div>
+                        ${contact.notes ? `<div class="contact-notes">📝 ${contact.notes}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function searchContacts() {
+            const query = document.getElementById('searchInput').value;
+            renderContacts(query);
+        }
+
+        function updateStats() {
+            document.getElementById('totalContacts').textContent = contacts.length;
+            
+            const allTags = contacts.flatMap(c => c.tags.map(t => t.text));
+            const uniqueTags = [...new Set(allTags)];
+            document.getElementById('totalTags').textContent = uniqueTags.length;
+            
+            const weekAgo = new Date();
+            weekAgo.setDate(weekAgo.getDate() - 7);
+            const thisWeekCount = contacts.filter(c => new Date(c.date) > weekAgo).length;
+            document.getElementById('thisWeek').textContent = thisWeekCount;
+        }
+
+        // Initialize
+        renderContacts();
+        updateStats();
+    </script>
+</body>
+</html>
