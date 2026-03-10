@@ -202,6 +202,36 @@
             font-size: 13px;
             color: #856404;
         }
+        .relationship-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+        .relationship-positive {
+            background: #d4edda;
+            color: #155724;
+        }
+        .relationship-negative {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .relationship-neutral {
+            background: #e2e3e5;
+            color: #383d41;
+        }
+        .value-score {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .stars {
+            color: #f39c12;
+            font-size: 16px;
+        }
         
         /* Stats */
         .stats-grid {
@@ -250,6 +280,71 @@
             color: #2980b9;
         }
         
+        /* Relationship Type Selector */
+        .relationship-selector {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            justify-content: center;
+        }
+        .rel-btn {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            background: white;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .rel-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .rel-btn.selected {
+            border-color: currentColor;
+            transform: scale(1.05);
+        }
+        .rel-btn.positive {
+            color: #27ae60;
+        }
+        .rel-btn.positive.selected {
+            background: #d4edda;
+            border-color: #27ae60;
+        }
+        .rel-btn.neutral {
+            color: #7f8c8d;
+        }
+        .rel-btn.neutral.selected {
+            background: #e2e3e5;
+            border-color: #7f8c8d;
+        }
+        .rel-btn.negative {
+            color: #e74c3c;
+        }
+        .rel-btn.negative.selected {
+            background: #f8d7da;
+            border-color: #e74c3c;
+        }
+        
+        /* Network Graph Placeholder */
+        .network-section {
+            margin-top: 25px;
+        }
+        .network-viz {
+            background: #f8f9ff;
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            min-height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            font-size: 16px;
+        }
+        
         /* Responsive */
         @media (max-width: 968px) {
             .main-grid {
@@ -293,6 +388,18 @@
                         语音识别内容将显示在这里...
                     </div>
                     <div class="extracted-info" id="extractedInfo"></div>
+                    <div class="relationship-selector">
+                        <button class="rel-btn positive" onclick="selectRelationship('positive')" id="relPositive">
+                            ✅ 有利
+                        </button>
+                        <button class="rel-btn neutral selected" onclick="selectRelationship('neutral')" id="relNeutral">
+                            ➖ 中性
+                        </button>
+                        <button class="rel-btn negative" onclick="selectRelationship('negative')" id="relNegative">
+                            ⚠️ 有害
+                        </button>
+                    </div>
+                    
                     <button class="save-btn" id="saveBtn" onclick="saveContact()" disabled>
                         💾 保存联系人
                     </button>
@@ -317,6 +424,30 @@
             💡 <strong>使用提示：</strong>对着麦克风说类似这样的话：
             <br>"今天认识了张三，他是腾讯的产品经理，做 AI 相关的，我们聊了大模型应用，他对我做的免费工具很感兴趣"
         </div>
+        
+        <!-- Network Visualization Section -->
+        <div class="network-section">
+            <div class="card">
+                <div class="card-title">🕸️ 人脉关系网络</div>
+                <div class="network-viz" id="networkViz">
+                    📊 添加 5 个以上联系人后自动生成关系图谱
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 20px;">
+                    <div class="stat-card" style="background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);">
+                        <div class="stat-number" id="positiveCount">0</div>
+                        <div class="stat-label">✅ 有利人脉</div>
+                    </div>
+                    <div class="stat-card" style="background: linear-gradient(135deg, #95a5a6 0%, #bdc3c7 100%);">
+                        <div class="stat-number" id="neutralCount">0</div>
+                        <div class="stat-label">➖ 中性人脉</div>
+                    </div>
+                    <div class="stat-card" style="background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);">
+                        <div class="stat-number" id="negativeCount">0</div>
+                        <div class="stat-label">⚠️ 有害人脉</div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -325,6 +456,7 @@
         let recognition = null;
         let currentTranscript = '';
         let extractedData = null;
+        let currentRelationship = 'neutral';
 
         // Initialize Speech Recognition
         if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
@@ -440,6 +572,27 @@
             document.getElementById('saveBtn').disabled = !extracted.name;
         }
 
+        function selectRelationship(type) {
+            currentRelationship = type;
+            document.querySelectorAll('.rel-btn').forEach(btn => btn.classList.remove('selected'));
+            document.getElementById('rel' + type.charAt(0).toUpperCase() + type.slice(1)).classList.add('selected');
+        }
+
+        function calculateValueScore(contact) {
+            // Simple scoring algorithm
+            let score = 3; // Base score
+            if (contact.relationship === 'positive') score = 5;
+            if (contact.relationship === 'negative') score = 1;
+            if (contact.company) score += 1;
+            if (contact.position) score += 1;
+            if (contact.industry === 'AI' || contact.industry === '人工智能') score += 1;
+            return Math.min(score, 5);
+        }
+
+        function getStars(score) {
+            return '⭐'.repeat(score) + '☆'.repeat(5 - score);
+        }
+
         function saveContact() {
             if (!extractedData || !extractedData.name) return;
 
@@ -452,7 +605,9 @@
                 notes: extractedData.notes || '',
                 transcript: currentTranscript,
                 date: new Date().toISOString(),
-                tags: generateTags(extractedData)
+                tags: generateTags(extractedData),
+                relationship: currentRelationship,
+                valueScore: calculateValueScore({ ...extractedData, relationship: currentRelationship })
             };
 
             contacts.unshift(contact);
@@ -495,14 +650,22 @@
 
             list.innerHTML = filtered.map(contact => {
                 const date = new Date(contact.date).toLocaleDateString('zh-CN');
+                const relLabels = { positive: '✅ 有利', neutral: '➖ 中性', negative: '⚠️ 有害' };
+                const relClass = { positive: 'relationship-positive', neutral: 'relationship-neutral', negative: 'relationship-negative' };
                 return `
                     <div class="contact-item">
                         <div class="contact-header">
-                            <div class="contact-name">${contact.name}</div>
+                            <div class="contact-name">${contact.name}
+                                <span class="relationship-badge ${relClass[contact.relationship]}">${relLabels[contact.relationship]}</span>
+                            </div>
                             <div class="contact-date">${date}</div>
                         </div>
                         <div class="contact-tags">
                             ${contact.tags.map(t => `<span class="tag ${t.type}">${t.text}</span>`).join('')}
+                        </div>
+                        <div class="value-score">
+                            <span>价值评分：</span>
+                            <span class="stars">${getStars(contact.valueScore || 3)}</span>
                         </div>
                         ${contact.notes ? `<div class="contact-notes">📝 ${contact.notes}</div>` : ''}
                     </div>
@@ -526,6 +689,53 @@
             weekAgo.setDate(weekAgo.getDate() - 7);
             const thisWeekCount = contacts.filter(c => new Date(c.date) > weekAgo).length;
             document.getElementById('thisWeek').textContent = thisWeekCount;
+            
+            // Update relationship stats
+            const positive = contacts.filter(c => c.relationship === 'positive').length;
+            const neutral = contacts.filter(c => c.relationship === 'neutral').length;
+            const negative = contacts.filter(c => c.relationship === 'negative').length;
+            document.getElementById('positiveCount').textContent = positive;
+            document.getElementById('neutralCount').textContent = neutral;
+            document.getElementById('negativeCount').textContent = negative;
+            
+            // Update network visualization
+            updateNetworkViz();
+        }
+        
+        function updateNetworkViz() {
+            const viz = document.getElementById('networkViz');
+            if (contacts.length < 5) {
+                viz.innerHTML = '📊 添加 5 个以上联系人后自动生成关系图谱';
+                return;
+            }
+            
+            // Simple network visualization
+            const companies = [...new Set(contacts.filter(c => c.company).map(c => c.company))];
+            const industries = [...new Set(contacts.filter(c => c.industry).map(c => c.industry))];
+            
+            viz.innerHTML = `
+                <div style="text-align: left; width: 100%;">
+                    <h3 style="color: #667eea; margin-bottom: 15px;">📊 人脉网络分析</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                        <div>
+                            <strong>🏢 涉及公司：</strong>
+                            <div style="margin-top: 8px;">${companies.map(c => `<span class="tag">${c}</span>`).join('')}</div>
+                        </div>
+                        <div>
+                            <strong>🏭 涉及行业：</strong>
+                            <div style="margin-top: 8px;">${industries.map(i => `<span class="tag">${i}</span>`).join('')}</div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 20px; padding: 15px; background: white; border-radius: 10px;">
+                        <strong>💡 人脉建议：</strong>
+                        <p style="margin-top: 8px; color: #666;">
+                            你的人脉网络覆盖 ${companies.length} 家公司，${industries.length} 个行业。<br>
+                            有利人脉 ${contacts.filter(c => c.relationship === 'positive').length} 人，建议保持联系。<br>
+                            ${contacts.filter(c => c.relationship === 'negative').length > 0 ? '⚠️ 有 ' + contacts.filter(c => c.relationship === 'negative').length + ' 个有害人脉，建议谨慎交往。' : '✅ 暂无有害人脉记录。'}
+                        </p>
+                    </div>
+                </div>
+            `;
         }
 
         // Initialize
